@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+import yfinance as yf
+from colorama import Fore, Style, init
+
+# Initialize colors
+init()
+
+# --- THE FULL SHLD HOLDINGS LIST (US & International) ---
+tickers = [
+    # US Giants
+    "LMT", "RTX", "GD", "PLTR", "LHX", "NOC", "LDOS", "HII", "BWXT",
+    # US Mid/Small Cap
+    "KTOS", "AVAV", "PSN", "MOG-A", "OSIS", "MRCY", "BBAI", "RCAT", "BKSY", "VOYG", "NPK",
+    # Europe
+    "RHM.DE",       # Rheinmetall (Germany)
+    "BA.L",         # BAE Systems (UK)
+    "SAAB-B.ST",    # Saab (Sweden)
+    "HO.PA",        # Thales (France)
+    "LDO.MI",       # Leonardo (Italy)
+    "BAB.L",        # Babcock (UK)
+    "QQ.L",         # QinetiQ (UK)
+    "CHG.L",        # Chemring (UK)
+    "AM.PA",        # Dassault Aviation (France)
+    "EXA.PA",       # Exail (France)
+    # Asia / Middle East (Note: Market hours differ!)
+    "012450.KS",    # Hanwha Aerospace (Korea)
+    "047810.KS",    # Korea Aerospace (Korea)
+    "079550.KS",    # LIG Nex1 (Korea)
+    "ESLT.TA",      # Elbit Systems (Israel)
+    "ASELS.IS",     # Aselsan (Turkey)
+    "DRO.AX",       # DroneShield (Australia)
+    "ASB.AX",       # Austal (Australia)
+    "EOS.AX"        # Electro Optic Systems (Australia)
+]
+
+print(f"\n{Style.BRIGHT}--- GLOBAL X DEFENSE TECH (SHLD) DASHBOARD ---{Style.RESET_ALL}\n")
+print("Fetching data (this may take 5-10 seconds)...")
+
+# Download data for all tickers at once
+data = yf.Tickers(" ".join(tickers))
+
+results = []
+
+for ticker in tickers:
+    try:
+        # Get fast info
+        info = data.tickers[ticker].info
+        
+        # Calculate % change manually to be safe across different markets
+        # We prefer 'regularMarketPrice' (live) and 'regularMarketPreviousClose'
+        price = info.get('regularMarketPrice') or info.get('currentPrice')
+        prev_close = info.get('regularMarketPreviousClose') or info.get('previousClose')
+        name = info.get('shortName', ticker)
+
+        if price and prev_close:
+            change_pct = ((price - prev_close) / prev_close) * 100
+            results.append((ticker, name, change_pct, price))
+        else:
+            # If data is missing (common for foreign stocks when market is closed)
+            results.append((ticker, name, 0.0, 0.0))
+
+    except Exception:
+        continue
+
+# --- SORTING ---
+# Sort by Percentage Change (Highest at top)
+results.sort(key=lambda x: x[2], reverse=True)
+
+# --- DISPLAY ---
+print(f"{'TICKER':<10} {'PRICE':<10} {'CHANGE %':<10} {'NAME'}")
+print("-" * 60)
+
+for ticker, name, pct, price in results:
+    # Color Logic
+    if pct > 0:
+        color = Fore.GREEN
+        sign = "+"
+    elif pct < 0:
+        color = Fore.RED
+        sign = ""
+    else:
+        color = Fore.WHITE
+        sign = ""
+
+    # Truncate name if too long to keep table clean
+    clean_name = (name[:25] + '..') if len(name) > 25 else name
+    
+    print(f"{color}{ticker:<10} {price:<10.2f} {sign}{pct:<9.2f}% {clean_name}{Style.RESET_ALL}")
+
+print("-" * 60)
