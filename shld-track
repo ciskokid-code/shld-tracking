@@ -3,7 +3,7 @@ import yfinance as yf
 from colorama import Fore, Style, init
 
 # Initialize colors
-init()
+init(autoreset=True)
 
 # --- THE FULL SHLD HOLDINGS LIST (US & International) ---
 tickers = [
@@ -43,11 +43,8 @@ results = []
 
 for ticker in tickers:
     try:
-        # Get fast info
         info = data.tickers[ticker].info
-        
-        # Calculate % change manually to be safe across different markets
-        # We prefer 'regularMarketPrice' (live) and 'regularMarketPreviousClose'
+
         price = info.get('regularMarketPrice') or info.get('currentPrice')
         prev_close = info.get('regularMarketPreviousClose') or info.get('previousClose')
         name = info.get('shortName', ticker)
@@ -56,35 +53,65 @@ for ticker in tickers:
             change_pct = ((price - prev_close) / prev_close) * 100
             results.append((ticker, name, change_pct, price))
         else:
-            # If data is missing (common for foreign stocks when market is closed)
+            # If data is missing
             results.append((ticker, name, 0.0, 0.0))
 
     except Exception:
         continue
 
 # --- SORTING ---
-# Sort by Percentage Change (Highest at top)
 results.sort(key=lambda x: x[2], reverse=True)
 
-# --- DISPLAY ---
+# --- DISPLAY TABLE ---
 print(f"{'TICKER':<10} {'PRICE':<10} {'CHANGE %':<10} {'NAME'}")
 print("-" * 60)
 
+up_count = 0
+down_count = 0
+valid_changes = []
+
 for ticker, name, pct, price in results:
-    # Color Logic
     if pct > 0:
         color = Fore.GREEN
         sign = "+"
+        up_count += 1
     elif pct < 0:
         color = Fore.RED
         sign = ""
+        down_count += 1
     else:
         color = Fore.WHITE
         sign = ""
 
-    # Truncate name if too long to keep table clean
+    # Only count rows where we had a real price/prev_close
+    if price != 0.0:
+        valid_changes.append(pct)
+
     clean_name = (name[:25] + '..') if len(name) > 25 else name
-    
+
     print(f"{color}{ticker:<10} {price:<10.2f} {sign}{pct:<9.2f}% {clean_name}{Style.RESET_ALL}")
 
 print("-" * 60)
+
+# --- OVERALL SHLD “PRICE” / STATUS ---
+if valid_changes:
+    # Equal-weighted average % move across all valid holdings
+    overall_change_pct = sum(valid_changes) / len(valid_changes)
+else:
+    overall_change_pct = 0.0
+
+if overall_change_pct > 0:
+    overall_color = Fore.GREEN
+    direction = "UP"
+elif overall_change_pct < 0:
+    overall_color = Fore.RED
+    direction = "DOWN"
+else:
+    overall_color = Fore.WHITE
+    direction = "FLAT"
+
+print(
+    f"{overall_color}SHLD 'BASKET' TODAY: {direction} "
+    f"by {overall_change_pct:.2f}% | "
+    f"Stocks UP: {up_count} | Stocks DOWN: {down_count}{Style.RESET_ALL}"
+)
